@@ -32,14 +32,38 @@ uv sync
 uv run pytest
 ```
 
-Run the CLI from the repository or one of its subdirectories:
+Run the read-only inspection commands from the repository or one of its subdirectories:
 
 ```sh
 uv run dotfiles list
 uv run dotfiles list --installed
 ```
 
-`list` reports each source, resolved destination, current state, and expected action. `--installed` shows only symbolic links that resolve to the declared source. Both commands are strictly read-only; installation and backup operations are not implemented yet.
+`list` reports each source, resolved destination, current state, and expected action. `--installed` shows only symbolic links that resolve to the declared source.
+
+### Installing
+
+With a TTY, `install` shows the complete plan and lets you execute, skip, or inspect every item. It then shows the final plan and asks for confirmation before the first destination change:
+
+```sh
+uv run dotfiles install
+```
+
+For a reproducible non-interactive flow, select names or use `--all`. Start with a dry run, then pass `--yes` to confirm that same explicit selection:
+
+```sh
+uv run dotfiles install starship wezterm --dry-run
+uv run dotfiles install starship wezterm --yes
+
+uv run dotfiles install --all --dry-run
+uv run dotfiles install --all --yes
+```
+
+`--yes` only confirms; it never selects items implicitly. Without a TTY, a missing selection or confirmation fails with guidance. Replacing a valid link to another location also requires explicit confirmation. `--dry-run` creates neither links nor operation records.
+
+Installation creates absolute symbolic links. Existing regular files are copied to a private backup before replacement, while broken-link repairs and replaced links record their previous targets without creating a backup payload. Every real operation is recorded under `$XDG_STATE_HOME/dotfiles/operations/<id>/` (default `~/.local/state/dotfiles/operations/<id>/`) with restrictive permissions. Its `operation.json` includes successes, no-ops, blocked items, backups, and partial failures. Backups are never removed automatically.
+
+Each destination is inspected again immediately before its atomic per-item link replacement. If its reviewed state changed, that item is aborted. A failed replacement restores the current item when safe, but installation does not claim global atomicity across several items.
 
 For an editable command available outside the checkout, use `uv tool install --editable .`. The manifest can also be selected explicitly with `--manifest /path/to/dotfiles.toml` or the `DOTFILES_MANIFEST` environment variable.
 

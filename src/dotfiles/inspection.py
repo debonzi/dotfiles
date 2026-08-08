@@ -20,6 +20,8 @@ class DotfileInspection:
     destination: Path
     state: DotfileState
     diagnostic: str | None = None
+    link_target: str | None = None
+    destination_identity: tuple[int, int, int, int, int] | None = None
 
     @property
     def expected_action(self) -> str:
@@ -97,8 +99,15 @@ def inspect_dotfile(
             f"não foi possível inspecionar o destino: {exc}",
         )
 
+    destination_identity = _stat_identity(destination_stat)
     if stat.S_ISLNK(destination_stat.st_mode):
-        return _inspect_link(spec, source, destination, resolved_source)
+        return _inspect_link(
+            spec,
+            source,
+            destination,
+            resolved_source,
+            destination_identity,
+        )
 
     if stat.S_ISREG(destination_stat.st_mode):
         return DotfileInspection(
@@ -106,13 +115,20 @@ def inspect_dotfile(
             source=source,
             destination=destination,
             state=DotfileState.LOCAL_FILE,
+            destination_identity=destination_identity,
         )
 
     if stat.S_ISDIR(destination_stat.st_mode):
         diagnostic = "o destino é um diretório e exige intervenção manual"
     else:
         diagnostic = "o destino não é arquivo regular nem link simbólico"
-    return _blocked(spec, source, destination, diagnostic)
+    return _blocked(
+        spec,
+        source,
+        destination,
+        diagnostic,
+        destination_identity=destination_identity,
+    )
 
 
 def _inspect_source(source: Path) -> tuple[str | None, Path | None]:
@@ -137,7 +153,19 @@ def _inspect_link(
     source: Path,
     destination: Path,
     resolved_source: Path | None,
+    destination_identity: tuple[int, int, int, int, int],
 ) -> DotfileInspection:
+    try:
+        link_target = os.readlink(destination)
+    except OSError as exc:
+        return _blocked(
+            spec,
+            source,
+            destination,
+            f"não foi possível ler o link de destino: {exc}",
+            destination_identity=destination_identity,
+        )
+
     try:
         destination.stat()
     except FileNotFoundError:
@@ -146,6 +174,8 @@ def _inspect_link(
             source=source,
             destination=destination,
             state=DotfileState.BROKEN_LINK,
+            link_target=link_target,
+            destination_identity=destination_identity,
         )
     except OSError as exc:
         return _blocked(
@@ -153,6 +183,8 @@ def _inspect_link(
             source,
             destination,
             f"não foi possível seguir o link de destino: {exc}",
+            link_target=link_target,
+            destination_identity=destination_identity,
         )
 
     try:
@@ -163,6 +195,8 @@ def _inspect_link(
             source=source,
             destination=destination,
             state=DotfileState.BROKEN_LINK,
+            link_target=link_target,
+            destination_identity=destination_identity,
         )
     except (OSError, RuntimeError) as exc:
         return _blocked(
@@ -170,6 +204,8 @@ def _inspect_link(
             source,
             destination,
             f"não foi possível resolver o link de destino: {exc}",
+            link_target=link_target,
+            destination_identity=destination_identity,
         )
 
     state = (
@@ -182,6 +218,8 @@ def _inspect_link(
         source=source,
         destination=destination,
         state=state,
+        link_target=link_target,
+        destination_identity=destination_identity,
     )
 
 
@@ -190,6 +228,9 @@ def _blocked(
     source: Path,
     destination: Path,
     diagnostic: str,
+    *,
+    link_target: str | None = None,
+    destination_identity: tuple[int, int, int, int, int] | None = None,
 ) -> DotfileInspection:
     return DotfileInspection(
         spec=spec,
@@ -197,4 +238,18 @@ def _blocked(
         destination=destination,
         state=DotfileState.BLOCKED,
         diagnostic=diagnostic,
+        link_target=link_target,
+        destination_identity=destination_identity,
+    )
+
+
+def _stat_identity(value: os.stat_result) -> tuple[int, int, int, int, int]:
+    """Return stable metadata used to notice changes after planning."""
+
+    return (
+        value.st_mode,
+        value.st_dev,
+        value.st_ino,
+        value.st_size,
+        value.st_mtime_ns,
     )

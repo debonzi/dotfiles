@@ -22,8 +22,8 @@ class DotfileState(str, Enum):
         return {
             DotfileState.CONFIGURED: "nenhuma",
             DotfileState.MISSING: "criar link",
-            DotfileState.BROKEN_LINK: "substituir link quebrado",
-            DotfileState.LOCAL_FILE: "preservar arquivo e criar link",
-            DotfileState.OTHER_LINK: "substituir link existente",
+            DotfileState.BROKEN_LINK: "reparar link quebrado",
+            DotfileState.LOCAL_FILE: "guardar backup e criar link",
+            DotfileState.OTHER_LINK: "substituir link após confirmação",
             DotfileState.BLOCKED: "resolver bloqueio manualmente",
         }[self]

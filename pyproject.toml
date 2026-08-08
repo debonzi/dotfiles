@@ -1,7 +1,7 @@
 [project]
 name = "dotfiles"
 version = "0.1.0"
-description = "Read-only inspection and management CLI for this dotfiles repository"
+description = "Safe inspection and installation CLI for this dotfiles repository"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
