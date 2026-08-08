@@ -1,4 +1,4 @@
-"""Typer command-line interface for dotfile inspection and installation."""
+"""Typer interface for dotfile inspection, installation, and recovery guidance."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from rich.console import Console
 from rich.table import Table
 from rich.text import Text
 
+from dotfiles.history import HistoryIssue, HistoryItem, read_operation_history
 from dotfiles.inspection import DotfileInspection, inspect_manifest
 from dotfiles.installation import (
     InstallationItemResult,
@@ -29,11 +30,12 @@ from dotfiles.planning import (
     InstallationPlanItem,
     build_installation_plan,
 )
+from dotfiles.recovery import UninstallGuideItem, build_uninstall_guide
 from dotfiles.state import DotfileState
 
 app = typer.Typer(
     name="dotfiles",
-    help="Inspeciona e instala os dotfiles declarados neste repositório.",
+    help="Inspeciona, instala e orienta a recuperação dos dotfiles declarados.",
     no_args_is_help=True,
 )
 console = Console()
@@ -42,7 +44,7 @@ error_console = Console(stderr=True)
 
 @app.callback()
 def cli() -> None:
-    """Inspeciona e instala os dotfiles declarados neste repositório."""
+    """Inspeciona, instala e orienta a recuperação dos dotfiles declarados."""
 
 
 @app.command("list")
@@ -222,6 +224,66 @@ def install_dotfiles(
         raise typer.Exit(code=1)
 
 
+@app.command("backups")
+def list_backups() -> None:
+    """Lista backups registrados e verifica sua disponibilidade sem alterar estado."""
+
+    try:
+        roots = resolve_destination_roots()
+    except DotfilesError as exc:
+        _fail(str(exc))
+
+    history = read_operation_history(roots.xdg_state)
+    _print_history_issues(history.issues)
+    if not history.backups:
+        console.print(
+            f"Nenhum payload de backup registrado em {history.operations_directory}."
+        )
+        return
+    console.print(_backup_table(history.backups))
+
+
+@app.command("uninstall-guide")
+def uninstall_guide(
+    items: Annotated[
+        list[str] | None,
+        typer.Argument(
+            help="Nomes dos itens. Sem nomes, gera o guia para todo o manifesto.",
+        ),
+    ] = None,
+    manifest: Annotated[
+        Path | None,
+        typer.Option(
+            "--manifest",
+            envvar="DOTFILES_MANIFEST",
+            help="Caminho para dotfiles.toml ou para o diretório do repositório.",
+            exists=False,
+            file_okay=True,
+            dir_okay=True,
+            resolve_path=False,
+        ),
+    ] = None,
+) -> None:
+    """Gera instruções manuais de desinstalação; nunca executa os comandos."""
+
+    try:
+        _, roots, inspections = _load_inspections(manifest)
+        selected = _select_inspections(inspections, list(items or []))
+    except (DotfilesError, ValueError) as exc:
+        _fail(str(exc))
+
+    history = read_operation_history(roots.xdg_state)
+    guide = build_uninstall_guide(selected, history)
+
+    console.print(
+        "[bold]Guia manual de desinstalação[/bold]\n"
+        "[yellow]Os comandos abaixo são apenas instruções e não foram executados.[/yellow]"
+    )
+    _print_history_issues(history.issues)
+    for item in guide.items:
+        _print_uninstall_item(item)
+
+
 def _load_inspections(
     manifest: Path | None,
 ) -> tuple[Manifest, DestinationRoots, tuple[DotfileInspection, ...]]:
@@ -229,6 +291,35 @@ def _load_inspections(
     loaded_manifest = load_manifest(manifest_path)
     roots = resolve_destination_roots()
     return loaded_manifest, roots, inspect_manifest(loaded_manifest, roots)
+
+
+def _select_inspections(
+    inspections: tuple[DotfileInspection, ...],
+    names: list[str],
+) -> tuple[DotfileInspection, ...]:
+    if not names:
+        return inspections
+
+    by_name = {inspection.spec.name: inspection for inspection in inspections}
+    selected: list[DotfileInspection] = []
+    unknown: list[str] = []
+    seen: set[str] = set()
+    for name in names:
+        if name in seen:
+            continue
+        seen.add(name)
+        inspection = by_name.get(name)
+        if inspection is None:
+            unknown.append(name)
+        else:
+            selected.append(inspection)
+    if unknown:
+        requested = ", ".join(repr(name) for name in unknown)
+        available = ", ".join(by_name)
+        raise ValueError(
+            f"item(ns) desconhecido(s): {requested}; disponíveis: {available}"
+        )
+    return tuple(selected)
 
 
 def _interactive_decisions(
@@ -254,10 +345,11 @@ def _interactive_decisions(
             if choice in {"e", "executar"}:
                 if item.requires_explicit_confirmation and confirm_replacements:
                     target = item.previous_link_target or "<desconhecido>"
-                    if not typer.confirm(
-                        f"Substituir explicitamente o link de {item.name} que aponta para {target}?",
-                        default=False,
-                    ):
+                    question = (
+                        f"Substituir explicitamente o link de {item.name} "
+                        f"que aponta para {target}?"
+                    )
+                    if not typer.confirm(question, default=False):
                         console.print(f"{item.name}: pulado.")
                         break
                     confirmed.add(item.name)
@@ -325,6 +417,67 @@ def _plan_table(plan: InstallationPlan) -> Table:
             "explícita" if item.requires_explicit_confirmation else "normal",
         )
     return table
+
+
+def _backup_table(items: tuple[HistoryItem, ...]) -> Table:
+    # Paths and operation IDs are usually long. A compact two-column layout
+    # remains legible at the default 80-column non-TTY width.
+    table = Table(show_header=True, header_style="bold")
+    table.add_column("Operação / data", overflow="fold", ratio=1)
+    table.add_column("Detalhes do backup", overflow="fold", ratio=2)
+
+    for item in items:
+        backup = item.backup
+        assert backup is not None
+        payload = (
+            str(backup.payload_path)
+            if backup.payload_path is not None
+            else backup.recorded_path
+        )
+        availability = backup.availability.value
+        if backup.diagnostic:
+            availability = f"{availability}: {backup.diagnostic}"
+        table.add_row(
+            f"{item.operation_id}\n{item.created_at}",
+            "\n".join(
+                (
+                    f"Item: {item.name}",
+                    f"Destino original: {item.destination}",
+                    f"Payload: {payload}",
+                    f"Disponibilidade: {availability}",
+                )
+            ),
+        )
+    return table
+
+
+def _print_uninstall_item(item: UninstallGuideItem) -> None:
+    console.print()
+    title = Text()
+    title.append(item.name, style="bold")
+    title.append(f" — {item.disposition.value}")
+    console.print(title)
+    console.print(Text(f"Destino: {item.inspection.destination}"))
+    if item.history_item is not None:
+        console.print(Text(f"Operação aplicável: {item.history_item.operation_id}"))
+    for warning in item.warnings:
+        text = Text("Aviso: ", style="bold yellow")
+        text.append(warning)
+        console.print(text)
+    if item.commands:
+        console.print("Execute manualmente, na ordem, após revisar os caminhos:")
+        for command in item.commands:
+            # Shell instructions must remain copyable when stdout is not a TTY.
+            console.print(f"  $ {command}", markup=False, soft_wrap=True)
+    else:
+        console.print("Nenhum comando sugerido para este item.")
+
+
+def _print_history_issues(issues: tuple[HistoryIssue, ...]) -> None:
+    for issue in issues:
+        text = Text("Aviso de histórico: ", style="bold yellow")
+        text.append(f"{issue.path}: {issue.message}")
+        error_console.print(text)
 
 
 def _execution_table(items: tuple[InstallationItemResult, ...]) -> Table:
