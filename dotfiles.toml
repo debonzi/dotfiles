@@ -1,0 +1,31 @@
+version = 1
+
+[[dotfile]]
+name = "herdr"
+source = "herdr/config.toml"
+root = "xdg_config"
+destination = "herdr/config.toml"
+
+[[dotfile]]
+name = "starship"
+source = "starship/starship.toml"
+root = "xdg_config"
+destination = "starship.toml"
+
+[[dotfile]]
+name = "wezterm"
+source = "wezterm/wezterm.lua"
+root = "xdg_config"
+destination = "wezterm/wezterm.lua"
+
+[[dotfile]]
+name = "global-agents"
+source = "agents/GLOBAL_AGENTS.md"
+root = "home"
+destination = ".pi/agent/AGENTS.md"
+
+[[dotfile]]
+name = "pi-system-prompt"
+source = "agents/pi/APPEND_SYSTEM.md"
+root = "home"
+destination = ".pi/agent/APPEND_SYSTEM.md"

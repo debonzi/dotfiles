@@ -18,3 +18,9 @@ Thumbs.db
 *.log
 *.tmp
 *.bak
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
