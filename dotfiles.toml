@@ -29,3 +29,9 @@ name = "pi-system-prompt"
 source = "agents/pi/APPEND_SYSTEM.md"
 root = "home"
 destination = ".pi/agent/APPEND_SYSTEM.md"
+
+[[dotfile]]
+name = "pi-ship-commit-prompt"
+source = "agents/pi/prompts/ship-commit.md"
+root = "home"
+destination = ".pi/agent/prompts/ship-commit.md"
