@@ -35,3 +35,15 @@ name = "pi-ship-commit-prompt"
 source = "agents/pi/prompts/ship-commit.md"
 root = "home"
 destination = ".pi/agent/prompts/ship-commit.md"
+
+[[dotfile]]
+name = "pi-session-list-prompt"
+source = "agents/pi/prompts/session-list.md"
+root = "home"
+destination = ".pi/agent/prompts/session-list.md"
+
+[[dotfile]]
+name = "pi-session-cleanup-prompt"
+source = "agents/pi/prompts/session-cleanup.md"
+root = "home"
+destination = ".pi/agent/prompts/session-cleanup.md"

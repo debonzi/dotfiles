@@ -23,6 +23,8 @@ The repository includes a Python 3.11+ CLI managed with [uv](https://docs.astral
 | `global-agents` | `agents/GLOBAL_AGENTS.md` | `$HOME/.pi/agent/AGENTS.md` |
 | `pi-system-prompt` | `agents/pi/APPEND_SYSTEM.md` | `$HOME/.pi/agent/APPEND_SYSTEM.md` |
 | `pi-ship-commit-prompt` | `agents/pi/prompts/ship-commit.md` | `$HOME/.pi/agent/prompts/ship-commit.md` |
+| `pi-session-list-prompt` | `agents/pi/prompts/session-list.md` | `$HOME/.pi/agent/prompts/session-list.md` |
+| `pi-session-cleanup-prompt` | `agents/pi/prompts/session-cleanup.md` | `$HOME/.pi/agent/prompts/session-cleanup.md` |
 
 `XDG_CONFIG_HOME` defaults to `$HOME/.config`; `XDG_STATE_HOME` defaults to `$HOME/.local/state`.
 
