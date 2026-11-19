@@ -7,6 +7,7 @@ config.window_decorations = "RESIZE"
 config.enable_tab_bar = false
 config.window_background_opacity = 0.88
 config.use_ime = false
+config.enable_kitty_keyboard = true
 -- config.default_prog = { 'bash', '-lc', [[
 -- set -euo pipefail
 --
