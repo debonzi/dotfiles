@@ -1,7 +1,16 @@
-Do not modify files, repositories, settings, or external state unless the requester explicitly asks for the change. When asked only for analysis, explanation, review, or a proposal, respond without making changes.
+## Design and implementation
 
-Use `gh-axi` as the preferred tool for GitHub operations and research.
+- Treat requests for help defining a solution as consultations. Analyze the problem, discuss alternatives, and propose a solution without implementing it.
+- Do not write code, modify files, repositories, or settings, or otherwise change external state without explicit authorization for that action. Approval of a proposed solution is not authorization to implement it.
 
-Use `chrome-devtools-axi` only for development tasks that genuinely require browser automation or debugging, such as inspecting a running application, reproducing UI bugs, or analyzing the DOM, console, network, and performance.
+## Scope and style
 
-Do not use `chrome-devtools-axi` solely for web research or reading public documentation. For those cases, use the appropriate web search/browsing tool.
+- Stay within the scope of the request. When asked to implement code, add tests or documentation only if explicitly requested.
+- When documenting a specific behavior, cover only that behavior in the appropriate place for the project. Do not describe missing features you think might be useful.
+- Offer suggestions or ideas only when asked.
+- Be extremely concise, even if that means using sentence fragments.
+
+## Tools
+
+- Prefer `gh-axi` for GitHub operations and research.
+- Use `chrome-devtools-axi` only for development tasks that require browser automation or debugging. Use web search or browsing tools for general research and reading public documentation.
